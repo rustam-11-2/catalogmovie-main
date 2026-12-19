@@ -53,6 +53,22 @@ button{
 
 .reviews-section li button {
     padding: 4px 8px;
-    background-color: #e06c75;
+    background-color: #e23947;
     font-size: 12px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid black;
+    padding: 8px;
+    text-align: left;
+}
+
+th {
+    background-color: #dddddd;
 }
