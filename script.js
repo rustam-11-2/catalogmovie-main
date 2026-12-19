@@ -1,79 +1,3 @@
-const form = document.querySelector("#movieForm");
-
-const titleInput = document.querySelector("#title");
-const yearInput = document.querySelector('#year');
-const genreInput = document.querySelector('#genre');
-
-const movieList = document.querySelector("#movieList");
-
-const emptyMessage = document.querySelector("#emptyMessage");
-
-const searchInput = document.querySelector('#movieSearch');
-
-const genreFilter = document.querySelector('#genreFilter');
-const watchedFilter = document.querySelector('#watchedFilter');
-
-const resetButton = document.querySelector('#resetFilter');
-
-let editingMovie = null;
-
-resetButton.addEventListener("click", function(){
-    searchInput.value = "";
-    genreFilter.value = "all";
-    watchedFilter.value = "all";
-
-    renderMovies();
-});
-
-genreFilter.addEventListener("change", function(){
-    renderMovies();
-})
-
-watchedFilter.addEventListener("change", function(){
-    renderMovies();
-})
-
-searchInput.addEventListener("input",function(){
-    renderMovies();
-})
-
-form.addEventListener("submit", function(event){
-    event.preventDefault();
-
-    const title = titleInput.value;
-    const year = Number(yearInput.value);
-    const genre = genreInput.value;
-
-    if (editingMovie !== null) {
-        editingMovie.title = title;
-        editingMovie.year = year;
-        editingMovie.genre = genre;
-
-        editingMovie = null;
-
-        form.querySelector("button[type='submit']").textContent = "Добавить фильм";
-    }
-    else {
-        const movie = {
-        id: crypto.randomUUID(),
-        title: title,
-        year: year,
-        genre: genre,
-        watched: false,
-        rating: 0,
-        reviews: [],
-        isReviewsOpen: false
-        };
-
-        movies.push(movie);
-    };
-
-    saveMovies();
-    renderMovies();
-
-    form.reset();
-});
-
 function saveMovies(){
     localStorage.setItem("movies", JSON.stringify(movies));
 }
@@ -95,8 +19,6 @@ function loadMovies(){
         return [];
     }
 }
-
-let movies = loadMovies();
 
 function renderMovies(){
     movieList.innerHTML = "";
@@ -194,8 +116,17 @@ function renderMovies(){
 
         deletebtn.addEventListener("click",() => {
             movies = movies.filter(m => m.id !== movie.id);
+            for (let i = 0; i < collections.length; i++) {
+                collections[i].movieIds = collections[i].movieIds.filter(function(id) {
+                    return id !== movie.id;
+                });
+            }
+
             renderMovies();
             saveMovies();
+            saveCollections();
+            renderMovies();
+            renderCollections();
         });
 
         reviewsSection.classList.add("reviews-section");
@@ -253,13 +184,238 @@ function renderMovies(){
             reviewsList.append(li);
         });
         
+        const collectionBox = document.createElement("div");
+
+        if (collections.length > 0) {
+            const colSelect = document.createElement("select");
+
+            for (let i = 0; i < collections.length; i++) {
+                const option = document.createElement("option");
+                option.value = collections[i].id;
+                option.textContent = collections[i].name;
+                colSelect.append(option);
+            }
+
+            const addToColBtn = document.createElement("button");
+            addToColBtn.textContent = "В подборку";
+
+            addToColBtn.addEventListener("click", function(){
+                const selectedColId = colSelect.value;
+
+                for (let i = 0; i < collections.length; i++) {
+                    if (collections[i].id === selectedColId) {
+                        if (collections[i].movieIds.indexOf(movie.id) !== -1) {
+                            return;
+                        }
+
+                        collections[i].movieIds.push(movie.id);
+                        saveCollections();
+                        renderCollections();
+                        break;
+                    }
+                }
+            });
+
+            collectionBox.append(colSelect, addToColBtn);
+        }
+
         reviewsSection.append(reviewsHeader, reviewForm, reviewsList);
 
-        card.append(title, info, deletebtn, watched, editBtn, ratingStars, reviewsSection);
+        card.append(title, info, ratingStars, deletebtn, watched, editBtn, reviewsSection, collectionBox );
         movieList.append(card);
     });
 
     emptyMessage.hidden = movies.length > 0;
 }
+
+function renderCollections(){
+    collectionsList.innerHTML = "";
+
+    if (collections.length === 0) {
+        const emptyText = document.createElement("p");
+        emptyText.textContent = "Подборок пока нет.";
+        collectionsList.append(emptyText);
+        return;
+    }
+
+    for (let i = 0; i < collections.length; i++) {
+        const col = collections[i];
+
+        const colCard = document.createElement("div");
+        colCard.classList.add("movie-card");
+
+        const title = document.createElement("h3");
+        title.textContent = `${col.name} (фильмов: ${col.movieIds.length})`;
+
+        const delColBtn = document.createElement("button");
+        delColBtn.textContent = "Удалить подборку";
+
+        delColBtn.addEventListener("click", function(){
+            collections.splice(i, 1);
+            saveCollections();
+            renderCollections();
+            renderMovies();
+        });
+
+        const list = document.createElement("ul");
+
+        for (let j = 0; j < col.movieIds.length; j++) {
+            const movieId = col.movieIds[j];
+
+            let foundMovie = null;
+            for (let k = 0; k < movies.length; k++) {
+                if (movies[k].id === movieId) {
+                    foundMovie = movies[k];
+                    break;
+                }
+            }
+
+            if (foundMovie !== null) {
+                const li = document.createElement("li");
+                li.textContent = `${foundMovie.title} (${foundMovie.year}) `;
+
+                const removeMovieBtn = document.createElement("button");
+                removeMovieBtn.textContent = "Убрать";
+
+                removeMovieBtn.addEventListener("click", function(){
+                    col.movieIds.splice(j, 1);
+                    saveCollections();
+                    renderCollections();
+                });
+
+                li.append(removeMovieBtn);
+                list.append(li);
+            }
+        }
+
+        colCard.append(title, delColBtn, list);
+        collectionsList.append(colCard);
+    }
+}
+
+function saveCollections(){
+    localStorage.setItem("collections", JSON.stringify(collections));
+}
+
+function loadCollections(){
+    const saved = localStorage.getItem("collections");
+    if (saved === null) return [];
+
+    try {
+        const data = JSON.parse(saved);
+        return Array.isArray(data) ? data : [];
+    } catch(error){
+        console.error("Ошибка", error);
+        return [];
+    }
+}
+
+const form = document.querySelector("#movieForm");
+const titleInput = document.querySelector("#title");
+const yearInput = document.querySelector('#year');
+const genreInput = document.querySelector('#genre');
+const movieList = document.querySelector("#movieList");
+const emptyMessage = document.querySelector("#emptyMessage");
+const searchInput = document.querySelector('#movieSearch');
+const genreFilter = document.querySelector('#genreFilter');
+const watchedFilter = document.querySelector('#watchedFilter');
+const resetButton = document.querySelector('#resetFilter');
+
+const collectionForm = document.querySelector("#collectionForm");
+const collectionNameInput = document.querySelector("#collectionName");
+const collectionsList = document.querySelector("#collectionsList");
+
+let editingMovie = null;
+
+collectionForm.addEventListener("submit", function(event){
+    event.preventDefault();
+
+    const colName = collectionNameInput.value.trim();
+    if (colName === "") {
+        return;
+    }
+
+    for (let i = 0; i < collections.length; i++) {
+        if (collections[i].name.toLowerCase() === colName.toLowerCase()) {
+            return;
+        }
+    }
+
+    const newCollection = {
+        id: String(Date.now()),
+        name: colName,
+        movieIds: []
+    };
+
+    collections.push(newCollection);
+    saveCollections();
+    renderCollections();
+    renderMovies();
+
+    collectionForm.reset();
+});
+
+let collections = loadCollections();
+
+resetButton.addEventListener("click", function(){
+    searchInput.value = "";
+    genreFilter.value = "all";
+    watchedFilter.value = "all";
+
+    renderMovies();
+});
+
+genreFilter.addEventListener("change", function(){
+    renderMovies();
+})
+
+watchedFilter.addEventListener("change", function(){
+    renderMovies();
+})
+
+searchInput.addEventListener("input",function(){
+    renderMovies();
+})
+
+form.addEventListener("submit", function(event){
+    event.preventDefault();
+
+    const title = titleInput.value;
+    const year = Number(yearInput.value);
+    const genre = genreInput.value;
+
+    if (editingMovie !== null) {
+        editingMovie.title = title;
+        editingMovie.year = year;
+        editingMovie.genre = genre;
+
+        editingMovie = null;
+
+        form.querySelector("button[type='submit']").textContent = "Добавить фильм";
+    }
+    else {
+        const movie = {
+        id: crypto.randomUUID(),
+        title: title,
+        year: year,
+        genre: genre,
+        watched: false,
+        rating: 0,
+        reviews: [],
+        isReviewsOpen: false
+        };
+
+        movies.push(movie);
+    };
+
+    saveMovies();
+    renderMovies();
+
+    form.reset();
+});
+
+let movies = loadMovies();
+
+renderCollections();
 
 renderMovies();
