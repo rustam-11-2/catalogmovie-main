@@ -70,7 +70,8 @@ form.addEventListener("submit", function(event){
         title: title,
         year: year,
         genre: genre,
-        watched: false
+        watched: false,
+        rating: 0
         };
         movies.push(movie);
     };
@@ -81,7 +82,7 @@ form.addEventListener("submit", function(event){
 
     form.reset();
 
-    
+
 });
 
 
@@ -115,9 +116,6 @@ let movies = loadMovies();
 
 function renderMovies(){
     movieList.innerHTML = "";
-
-    const editBtn = document.createElement("button");
-
     
     const text = searchInput.value.toLowerCase();
 
@@ -148,9 +146,35 @@ function renderMovies(){
         const info = document.createElement("p");
         info.textContent = `${movie.year} - ${movie.genre}`;
 
+        const editBtn = document.createElement("button");
+        const watched = document.createElement("button");
         const deletebtn = document.createElement("button");
 
-        const watched = document.createElement("button");
+        const ratingStars = document.createElement("div");
+        const currentRating = movie.rating;
+
+        for (let i = 1; i <= 5; i++) {
+            const star = document.createElement("span");
+            star.textContent = "★";
+            star.classList.add("star");
+
+            if (i <= currentRating) {
+                star.classList.add("active");
+            }
+
+            star.addEventListener("click", function() {
+                if (currentRating === i) {
+                    movie.rating = 0;
+                } else {
+                    movie.rating = i;
+                }
+
+                saveMovies();
+                renderMovies();
+            });
+
+            ratingStars.append(star);
+        }
 
         editBtn.textContent = "Редактировать";
 
@@ -170,12 +194,11 @@ function renderMovies(){
         watched.addEventListener("click", function(){
             movie.watched = !movie.watched;
 
+            saveMovies();
             renderMovies();
         })
 
         deletebtn.textContent = "X";
-
-        card.append(title, info, deletebtn, watched, editBtn);
 
         deletebtn.addEventListener("click",() => {
             // movies.splice(index, 1);
@@ -184,10 +207,12 @@ function renderMovies(){
             saveMovies();
         });
 
+        card.append(title, info, deletebtn, watched, editBtn, ratingStars);
         movieList.append(card);
 
         emptyMessage.hidden = movies.length > 0;
-    })
+    });
+    emptyMessage.hidden = movies.length > 0;
 }
 
 renderMovies();
